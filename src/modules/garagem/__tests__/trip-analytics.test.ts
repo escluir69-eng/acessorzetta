@@ -8,7 +8,7 @@ const route: RouteTrip = { id: "r1", vehicleId: "v1", tripId: "t1", date: "2026-
 const fuel: FuelingRecord = { id: "f1", vehicleId: "v1", date: "2026-11-02", odometer: 1200, fuelType: "GASOLINA", quantity: 30, unitPrice: 6, totalCost: 180, fullTank: true, calculatedAvg: 10 };
 const toll: PersonalVehicleExpense = { id: "e1", vehicleId: "v1", category: "Pedágio / Tag Sem Parar", date: "2026-11-02", amount: 24, description: "Pedágios" };
 const other: PersonalVehicleExpense = { id: "e2", vehicleId: "v1", category: "Estacionamento", date: "2026-11-02", amount: 15 };
-const vehicle: PersonalVehicle = { id: "v1", name: "Carro", brand: "Marca", model: "Modelo", plate: "ABC1234", year: 2020, fuelType: "GASOLINA", currentOdometer: 2500, status: "ATIVO", tankCapacityLiters: 50 };
+const vehicle: PersonalVehicle = { id: "v1", name: "Carro", brand: "Marca", model: "Modelo", plate: "ABC1234", year: 2020, fuelType: "GASOLINA", odometerKm: 2500, currentOdometer: 2500, status: "ATIVO", tankCapacityLiters: 50 };
 
 describe("buildTripAnalyticsReport", () => {
   it("agrega rotas concluidas vinculadas, custos na janela e estimativas", () => {

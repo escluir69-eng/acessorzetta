@@ -19,6 +19,7 @@ import {
   formatKm,
   formatNumberBR,
 } from "../utils/garage.calculations";
+import { buildTripAnalyticsReport } from "../utils/trip-analytics";
 
 interface RoutesRemindersPageProps {
   onNewReminder: () => void;

@@ -481,7 +481,7 @@ async function upsertUserDoc(
       ? Object.fromEntries(
           Object.entries(incomingMonths).map(([month, cell]) => [
             month,
-            { ...cell, ...(previousMonths[month] ?? {}), expectedCents: cell.expectedCents },
+            { ...cell, ...(previousMonths[month] ?? {}), expectedCents: cell["expectedCents"] },
           ]),
         )
       : incomingMonths;
@@ -854,6 +854,8 @@ export async function handlePluggySync(uid: string, rawSlot: string): Promise<Re
         }
         if (a.type === "CREDIT") {
           try {
+            const credit = a.creditData || {};
+            const limit = Math.max(0, Math.round(Number(credit.creditLimit || 0) * 100));
             const billsResponse = await pluggyJson(
               `/bills?accountId=${encodeURIComponent(String(a.id))}&pageSize=500`,
               key,

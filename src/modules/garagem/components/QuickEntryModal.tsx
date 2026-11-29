@@ -30,6 +30,7 @@ import {
   parseNfceQrPayload,
   suggestDriverForDate,
 } from "../utils/garage.calculations";
+import { parseFineNoticeText, type FineNoticeExtract } from "../utils/fine-notice-parser";
 
 const ENTRY_TABS: Array<{ id: QuickEntryKind; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: "abastecimento", label: "Abastecimento", icon: Fuel },

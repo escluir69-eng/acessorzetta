@@ -726,7 +726,7 @@ export function parseNfceQrPayload(rawInput: string): ParsedNfceData | null {
 
     if (keyMatch) {
       return {
-        nfceKey: keyMatch[1],
+        nfceKey: keyMatch[1] ?? "",
         totalCost: Number.isFinite(parsedValue) && parsedValue > 0 ? parsedValue : undefined,
         date: isoDate ?? (brDate ? `${brDate[3]}-${brDate[2]}-${brDate[1]}` : undefined),
         stationName: stationName?.trim() || undefined,
@@ -735,7 +735,7 @@ export function parseNfceQrPayload(rawInput: string): ParsedNfceData | null {
   }
 
   const directKey = text.match(keyPattern);
-  if (directKey) return { nfceKey: directKey[1] };
+  if (directKey) return { nfceKey: directKey[1] ?? "" };
   return null;
 }
 

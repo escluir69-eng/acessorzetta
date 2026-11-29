@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { BarcodeScan, FileText, Fuel, ImagePlus, Plus, Receipt, ScanText, Vehicle } from "lucide-react";
+import { Barcode, CarFront, FileText, Fuel, ImagePlus, Plus, Receipt, ScanText } from "lucide-react";
 import { toast } from "sonner";
 import { parseFiscalInput, parseAccessKey44 } from "@/lib/fiscalDocuments";
 import { parseNfeXml } from "@/lib/fiscalDocuments";
@@ -45,7 +45,7 @@ export function LancadorRapidoCentral() {
 
   /* ======================== ABA ANUAL ======================== */
   const [annualTitle, setAnnualTitle] = useState("");
-  const [annualCategory, setAnnualCategory] = useState(EXPENSE_CATEGORIES[0]);
+  const [annualCategory, setAnnualCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
   const [annualAmount, setAnnualAmount] = useState("");
   const [annualDate, setAnnualDate] = useState(today);
   const [annualAccountId, setAnnualAccountId] = useState(state.banks[0]?.id ?? "");
@@ -54,7 +54,7 @@ export function LancadorRapidoCentral() {
 
   /* ======================== ABA AVULSO ======================== */
   const [avulsoTitle, setAvulsoTitle] = useState("");
-  const [avulsoCategory, setAvulsoCategory] = useState(EXPENSE_CATEGORIES[0]);
+  const [avulsoCategory, setAvulsoCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
   const [avulsoAmount, setAvulsoAmount] = useState("");
   const [avulsoDate, setAvulsoDate] = useState(today);
   const [avulsoAccountId, setAvulsoAccountId] = useState(state.banks[0]?.id ?? "");
@@ -380,10 +380,14 @@ export function LancadorRapidoCentral() {
         </SheetHeader>
         <Card className="border-none bg-transparent p-0 shadow-none">
           <CardContent className="p-0 pt-4">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="border-b">
+            <Tabs
+              value={activeTab}
+              onValueChange={(value) => setActiveTab(value as LancadorTab)}
+              className="border-b"
+            >
               <TabsList className="grid w-full grid-cols-3 border-b bg-background">
                 <TabsTrigger value="anual" className="h-10 px-2 text-xs font-medium">
-                  <BarcodeScan size={14} width={14} height={14} /> Baixa Anual
+                  <Barcode size={14} width={14} height={14} /> Baixa Anual
                 </TabsTrigger>
                 <TabsTrigger value="avulso" className="h-10 px-2 text-xs font-medium">
                   <Receipt size={14} width={14} height={14} /> Lançamento Avulso
@@ -392,7 +396,6 @@ export function LancadorRapidoCentral() {
                   <FileText size={14} width={14} height={14} /> Nota Fiscal
                 </TabsTrigger>
               </TabsList>
-            </Tabs>
 
             {/* ===== ABA ANUAL ===== */}
             <TabsContent value="anual" className="mt-4 space-y-4">
@@ -569,7 +572,7 @@ export function LancadorRapidoCentral() {
                   {fiscalParsed.isFuel && fuelStep === "none" && (
                     <div className="p-4">
                       <Button onClick={() => setFuelStep("select_vehicle")} variant="outline" size="sm" className="w-full mb-3">
-                        <Vehicle size={14} width={14} height={14} /> Informar dados do abastecimento (Garagem)
+                        <CarFront size={14} width={14} height={14} /> Informar dados do abastecimento (Garagem)
                       </Button>
                     </div>
                   )}
@@ -578,8 +581,8 @@ export function LancadorRapidoCentral() {
                     <Card className="border rounded-xl p-3">
                       <CardHeader><CardTitle className="text-sm font-semibold">Selecionar Veículo</CardTitle></CardHeader>
                       <CardContent className="pt-0">
-                        <Select value={selectedVehicleForFuel} onValueChange={setSelectedVehicleForFuel} className="w-full mb-3">
-                          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                        <Select value={selectedVehicleForFuel} onValueChange={setSelectedVehicleForFuel}>
+                          <SelectTrigger className="mb-3 h-8 w-full text-xs"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             {vehicleOptions.map((v) => (
                               <SelectItem key={v.id} value={v.id}>{v.label}</SelectItem>
@@ -659,11 +662,12 @@ export function LancadorRapidoCentral() {
               <FiscalQrScannerModal
                 open={scannerOpen}
                 onClose={() => setScannerOpen(false)}
-                onQrDecoded={handleFiscalDecoded}
+                onQrDecoded={(payload) => handleFiscalDecoded(payload.rawValue)}
                 onFileSelected={handleFileSelected}
                 onManualKeyOrUrl={handleManualKey}
               />
             </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </SheetContent>
