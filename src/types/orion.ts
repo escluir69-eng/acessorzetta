@@ -60,6 +60,15 @@ export type WalletTransaction = {
   purchaseDate?: string;
   billId?: string;
   purchaseGroupId?: string;
+  pluggySignature?: string | null;
+  pluggySignatureComponents?: {
+    pluggyTransactionId?: string | null;
+    accountId?: string | null;
+    descriptionHash?: string | null;
+    amountCents?: number | null;
+    installmentNumber?: number | null;
+    totalInstallments?: number | null;
+  } | null;
 };
 
 export type RevenueSource = {

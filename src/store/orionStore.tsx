@@ -93,6 +93,18 @@ import type { PlannedDocWrite } from "@/lib/domain/orionImporter";
 import { buildYearSnapshotPayload, collectAllExpenseYears } from "@/lib/domain/expenseAnalytics";
 import { derivedContractStatus } from "@/lib/domain/contracts";
 import {
+  buildCardInvoiceProjection,
+  registerCardPurchase,
+  applyRefundToInvoice,
+  reconcileInvoiceWithOfficial,
+} from "@/lib/domain/cardInvoiceEngine";
+import type {
+  CardInvoiceParameters,
+  CardInvoiceProjection,
+  CardInvoiceItem,
+  CardPurchaseRegistration,
+} from "@/types/cardInvoice";
+import {
   resolveActivePaymentEvents,
   resolveActiveRevenueEvents,
   validIsoDate,
@@ -594,6 +606,12 @@ export function OrionProvider({ children }: { children: ReactNode }) {
           ...(typeof d["billId"] === "string" ? { billId: d["billId"] } : {}),
           ...(typeof d["purchaseGroupId"] === "string"
             ? { purchaseGroupId: d["purchaseGroupId"] }
+            : {}),
+          ...(typeof d["pluggySignature"] === "string" || d["pluggySignature"] === null
+            ? { pluggySignature: d["pluggySignature"] as string | null }
+            : {}),
+          ...(typeof d["pluggySignatureComponents"] === "object" && d["pluggySignatureComponents"]
+            ? { pluggySignatureComponents: d["pluggySignatureComponents"] as WalletTransaction["pluggySignatureComponents"] }
             : {}),
           ...(typeof d["reconciledEventId"] === "string" || d["reconciledEventId"] === null
             ? { reconciledEventId: d["reconciledEventId"] as string | null }
@@ -1762,6 +1780,55 @@ export function OrionProvider({ children }: { children: ReactNode }) {
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
   };
+
+  /* ======================== Motor de simulação de faturas de cartão ======================== */
+
+  const buildCardInvoice: OrionContextValue["buildCardInvoice"] = (
+    cardId,
+    period,
+    items,
+  ) => {
+    const card = state.cards.find((c) => c.id === cardId);
+    if (!card) return null;
+    const params: CardInvoiceParameters = {
+      cardId: card.id,
+      cardName: card.name,
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
+    };
+    return buildCardInvoiceProjection(cardId, card.name, period, params, items);
+  };
+
+  const simulateCardPurchase: OrionContextValue["simulateCardPurchase"] = (
+    registration,
+  ) => {
+    const card = state.cards.find((c) => c.id === registration.cardId);
+    if (!card) return null;
+    const params: CardInvoiceParameters = {
+      cardId: card.id,
+      cardName: card.name,
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
+    };
+    return registerCardPurchase(registration, params);
+  };
+
+  const applyCardRefund: OrionContextValue["applyCardRefund"] = (
+    items,
+    refundAmountCents,
+    description,
+    period,
+    linkedTransactionId,
+  ) => applyRefundToInvoice(items, refundAmountCents, description, period, linkedTransactionId);
+
+  const reconcileCardInvoice: OrionContextValue["reconcileCardInvoice"] = (
+    cardId,
+    period,
+    projection,
+    officialCents,
+    matchedTransactions,
+    unmatchedTransactions,
+  ) => reconcileInvoiceWithOfficial(cardId, period, projection, officialCents, matchedTransactions, unmatchedTransactions);
 
   const addQuickMovement: OrionContextValue["addQuickMovement"] = async (input) => {
     const ownerId = requireUid();
@@ -6260,6 +6327,10 @@ export function OrionProvider({ children }: { children: ReactNode }) {
         addCreditCard,
         saveCardOverride,
         clearCardOverride,
+        buildCardInvoice,
+        simulateCardPurchase,
+        applyCardRefund,
+        reconcileCardInvoice,
         addQuickMovement,
         addRevenueSource,
         receiveRevenueEntry,

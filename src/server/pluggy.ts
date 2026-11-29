@@ -5,6 +5,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Json } from "@/integrations/supabase/types";
+import { buildPluggySignature } from "@/lib/domain/pluggyReconciliation";
 
 type Slot = "1" | "2";
 
@@ -811,6 +812,14 @@ export async function handlePluggySync(uid: string, rawSlot: string): Promise<Re
           }
 
           for (const dto of txDtos) {
+            const signature = buildPluggySignature({
+              pluggyTransactionId: dto.id,
+              accountId: dto.accountId,
+              description: dto.description,
+              amountCents: dto.amountCents,
+              installmentNumber: dto.installmentNumber ?? null,
+              totalInstallments: dto.totalInstallments ?? null,
+            });
             await upsertUserDoc(uid, "transactions", dto.id, {
               accountId: dto.accountId,
               accountType: dto.accountType,
@@ -829,6 +838,15 @@ export async function handlePluggySync(uid: string, rawSlot: string): Promise<Re
               ...(dto.purchaseDate ? { purchaseDate: dto.purchaseDate } : {}),
               ...(dto.billId ? { billId: dto.billId } : {}),
               ...(dto.purchaseGroupId ? { purchaseGroupId: dto.purchaseGroupId } : {}),
+              pluggySignature: signature.signature,
+              pluggySignatureComponents: {
+                pluggyTransactionId: signature.pluggyTransactionId,
+                accountId: signature.accountId,
+                descriptionHash: signature.descriptionHash,
+                amountCents: signature.amountCents,
+                installmentNumber: signature.installmentNumber,
+                totalInstallments: signature.totalInstallments,
+              },
             });
           }
 

@@ -5,7 +5,6 @@ import {
   BookmarkCheck,
   CalendarPlus,
   Lock,
-  Plus,
   Printer,
   ShieldAlert,
   Unlock,
@@ -21,6 +20,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
+import { LancadorRapidoCentral } from "@/components/lancador/LancadorRapidoCentral";
 import { useOrion } from "@/store/orionContext";
 import {
   buildAnnualCategoryHistory,
@@ -29,7 +29,6 @@ import {
   getCategoryColor,
 } from "@/lib/domain/expenseAnalytics";
 import { formatBRL, formatDateBR, parseBRL, todayBR } from "@/lib/domain/money";
-import { EXPENSE_CATEGORIES, REVENUE_CATEGORIES } from "@/lib/domain/contracts";
 import {
   evaluateWarrantyAlerts,
   runDailyWarrantyCheck,
@@ -63,7 +62,6 @@ export function PainelPage() {
     user,
     workspaceLoading,
     state,
-    addQuickMovement,
     saveCardOverride,
     clearCardOverride,
     saveAnnualHistorySnapshot,
@@ -104,15 +102,6 @@ export function PainelPage() {
     for (const r of state.annualExpenses) set.add(r.year);
     return [...set].sort((a, b) => a - b);
   }, [state.annualYears, state.annualExpenses, currentYear]);
-
-  // Quick launcher form state
-  const [kind, setKind] = useState<"expense" | "income">("expense");
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
-  const [amountText, setAmountText] = useState("");
-  const [date, setDate] = useState(today);
-  const [accountId, setAccountId] = useState(state.banks[0]?.id ?? "");
-  const [settled, setSettled] = useState(true);
 
   // Card limit manual unlock
   const [cardsUnlocked, setCardsUnlocked] = useState(false);
@@ -218,27 +207,6 @@ export function PainelPage() {
       }));
     return [...bills, ...revs].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 7);
   }, [state.monthlyBills, state.revenueEntries, today]);
-
-  async function handleQuickSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const cents = parseBRL(amountText);
-    if (!title.trim() || !cents || cents <= 0) {
-      toast.error("Informe descrição e valor válido em reais.");
-      return;
-    }
-    await addQuickMovement({
-      kind,
-      title: title.trim(),
-      category,
-      amountCents: cents,
-      date,
-      accountId,
-      settled,
-    });
-    setTitle("");
-    setAmountText("");
-    toast.success(`${kind === "income" ? "Receita" : "Despesa"} registrada com sucesso.`);
-  }
 
   async function handleSaveAnnualSnapshot() {
     setSavingHistory(true);
@@ -559,127 +527,9 @@ export function PainelPage() {
             </div>
           </div>
 
-          {/* Lançador Rápido */}
+          {/* Lançador Rápido Central (multisserviço) */}
           <div className="no-print rounded-xl border border-[#dce2e6] bg-white p-5">
-            <h2 className="text-lg font-semibold text-[#0c1928]">Lançador Rápido</h2>
-            <p className="mt-0.5 text-xs text-[#52616a]">
-              Registra diretamente em receitas ou despesas do mês
-            </p>
-
-            <form onSubmit={handleQuickSubmit} className="mt-4 space-y-3">
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#f0f3f5] p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKind("expense");
-                    setCategory(EXPENSE_CATEGORIES[0]);
-                  }}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
-                    kind === "expense" ? "bg-white text-[#0c1928] shadow-xs" : "text-[#52616a]"
-                  }`}
-                >
-                  Despesa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKind("income");
-                    setCategory(REVENUE_CATEGORIES[0]);
-                  }}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
-                    kind === "income" ? "bg-white text-[#0c1928] shadow-xs" : "text-[#52616a]"
-                  }`}
-                >
-                  Receita
-                </button>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[#52616a]">Descrição</label>
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={kind === "income" ? "Ex.: Consultoria extra" : "Ex.: Manutenção residencial"}
-                  className="h-9 w-full rounded-lg border border-[#cbd3d8] bg-white px-3 text-sm"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-[#52616a]">Valor (R$)</label>
-                  <input
-                    value={amountText}
-                    onChange={(e) => setAmountText(e.target.value)}
-                    placeholder="0,00"
-                    className="tabular-nums h-9 w-full rounded-lg border border-[#cbd3d8] bg-white px-3 text-sm"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-[#52616a]">Data</label>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#cbd3d8] bg-white px-2.5 text-sm"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-[#52616a]">Categoria</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#cbd3d8] bg-white px-2.5 text-sm"
-                  >
-                    {(kind === "income" ? REVENUE_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-[#52616a]">Conta</label>
-                  <select
-                    value={accountId}
-                    onChange={(e) => setAccountId(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-[#cbd3d8] bg-white px-2.5 text-sm"
-                  >
-                    {state.banks.length === 0 ? (
-                      <option value="">Sem conta vinculada</option>
-                    ) : (
-                      state.banks.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.institution}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 pt-1 text-xs text-[#0c1928]">
-                <input
-                  type="checkbox"
-                  checked={settled}
-                  onChange={(e) => setSettled(e.target.checked)}
-                  className="size-4 accent-[#173d4a]"
-                />
-                <span>{kind === "income" ? "Já recebido em conta" : "Já pago / quitado"}</span>
-              </label>
-
-              <button
-                type="submit"
-                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#173d4a] text-sm font-semibold text-white hover:bg-[#0c1928]"
-              >
-                <Plus className="size-4" /> Registrar {kind === "income" ? "receita" : "despesa"}
-              </button>
-            </form>
+            <LancadorRapidoCentral />
           </div>
         </section>
 

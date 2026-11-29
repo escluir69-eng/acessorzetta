@@ -2,6 +2,12 @@ import { createContext, useContext } from "react";
 import type { User } from "@/lib/firebase";
 import type { FiscalReceipt } from "@/lib/receiptAnalysis";
 import type {
+  CardInvoiceItem,
+  CardInvoiceProjection,
+  CardPurchaseRegistration,
+  InvoiceReconciliationResult,
+} from "@/types/cardInvoice";
+import type {
   AgendaAlarm,
   AgendaContact,
   AgendaEventOverride,
@@ -138,6 +144,30 @@ export interface OrionContextValue {
   addCreditCard: (card: Omit<CreditCardAccount, "id">) => Promise<void>;
   saveCardOverride: (cardId: string, limitCents: number, usedCents: number) => Promise<void>;
   clearCardOverride: (cardId: string) => Promise<void>;
+  buildCardInvoice: (
+    cardId: string,
+    period: string,
+    items: CardInvoiceItem[],
+  ) => CardInvoiceProjection | null;
+  simulateCardPurchase: (registration: CardPurchaseRegistration) => {
+    items: CardInvoiceItem[];
+    provisions: Array<{ period: string; dueDate: string; amountCents: number; installmentNumber: number; totalInstallments: number }>;
+  } | null;
+  applyCardRefund: (
+    items: CardInvoiceItem[],
+    refundAmountCents: number,
+    description: string,
+    period: string,
+    linkedTransactionId?: string,
+  ) => CardInvoiceItem[];
+  reconcileCardInvoice: (
+    cardId: string,
+    period: string,
+    projection: CardInvoiceProjection,
+    officialCents: number,
+    matchedTransactions: Array<{ transactionId: string; itemId: string; amountCents: number }>,
+    unmatchedTransactions: Array<{ transactionId: string; description: string; amountCents: number }>,
+  ) => InvoiceReconciliationResult;
   addQuickMovement: (input: {
     kind: "income" | "expense";
     title: string;
