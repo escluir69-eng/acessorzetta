@@ -251,6 +251,21 @@ export type AnnualExpenseRow = {
   sourceContractId?: string | null;
   sourceTemplateId?: string | null;
   sourceRecordId?: string;
+  cardId?: string;
+  /** Compras da fatura do cartão por mês ("01".."12"); só em linhas de cartão. */
+  invoiceItems?: Record<string, CardInvoiceGridItem[]>;
+};
+
+export type CardInvoiceGridItem = {
+  id: string;
+  purchaseId: string;
+  description: string;
+  category: string;
+  purchaseDate: string;
+  amountCents: number;
+  installmentNumber: number;
+  totalInstallments: number;
+  period: string;
 };
 
 export type MonthlyBill = {
