@@ -12,6 +12,7 @@ export type CardInvoiceItem = {
   linkedTransactionId?: string; // id da transação Pluggy ou interna
   isReconciled: boolean;
   note?: string;
+  cardId?: string;
 };
 
 export type CardInvoiceProjection = {
