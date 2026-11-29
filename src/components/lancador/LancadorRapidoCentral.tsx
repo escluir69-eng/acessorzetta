@@ -396,7 +396,6 @@ export function LancadorRapidoCentral() {
                   <FileText size={14} width={14} height={14} /> Nota Fiscal
                 </TabsTrigger>
               </TabsList>
-            </Tabs>
 
             {/* ===== ABA ANUAL ===== */}
             <TabsContent value="anual" className="mt-4 space-y-4">
@@ -668,6 +667,7 @@ export function LancadorRapidoCentral() {
                 onManualKeyOrUrl={handleManualKey}
               />
             </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </SheetContent>
