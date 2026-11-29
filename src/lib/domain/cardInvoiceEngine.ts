@@ -10,7 +10,7 @@ import { todayBR } from "@/lib/domain/money";
 
 function parseYm(period: string): { year: number; month: number } {
   const [y, m] = period.split("-").map(Number);
-  return { year: y, month: m };
+  return { year: y || 1970, month: m || 1 };
 }
 
 function addMonths(period: string, n: number): string {
@@ -37,11 +37,11 @@ export function invoicePeriodForPurchase(
   params: CardInvoiceParameters,
 ): string {
   const [y, m, d] = purchaseDate.split("-").map(Number);
-  const purchase = new Date(Date.UTC(y, m - 1, d));
+  const purchase = new Date(Date.UTC(y || 1970, (m || 1) - 1, d || 1));
 
   // A fatura do ciclo atual fecha em closingDay. Se a compra for no dia do corte
   // ou depois, ela já pertence ao próximo ciclo.
-  const isAfterOrOnClosing = d >= params.closingDay;
+  const isAfterOrOnClosing = (d || 1) >= params.closingDay;
 
   // Período de referência = mês de vencimento da fatura.
   // Se o dia de vencimento for antes do dia de fechamento, a fatura que vence no
@@ -111,7 +111,7 @@ export function generateInstallmentProvisions(
   const remainder = total <= 1 ? 0 : amountCents - perInstallment * (total - 1);
 
   const [pY, pM, pD] = registration.purchaseDate.split("-").map(Number);
-  const anchorDate = new Date(Date.UTC(pY, pM - 1, pD));
+  const anchorDate = new Date(Date.UTC(pY || 1970, (pM || 1) - 1, pD || 1));
 
   const provisions: SimulatedProvision[] = [];
 
