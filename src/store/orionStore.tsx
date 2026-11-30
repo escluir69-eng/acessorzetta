@@ -4459,7 +4459,11 @@ export function OrionProvider({ children }: { children: ReactNode }) {
       }
       return id;
     } catch (err) {
-      handleFirestoreError(err, existing ? OperationType.UPDATE : OperationType.CREATE, `users/${auth.currentUser?.uid ?? "unknown"}/personalAgenda/${id}`);
+      handleFirestoreError(
+        err,
+        existing ? OperationType.UPDATE : OperationType.CREATE,
+        `users/${auth.currentUser?.uid ?? "unknown"}/personalAgenda/${id}`,
+      );
       throw err;
     }
   };
