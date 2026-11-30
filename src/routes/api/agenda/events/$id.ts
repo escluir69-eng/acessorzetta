@@ -8,6 +8,27 @@ const validId = (id: string) => /^[A-Za-z0-9_-]{1,100}$/.test(id);
 export const Route = createFileRoute("/api/agenda/events/$id")({
   server: {
     handlers: {
+      GET: async ({ request, params }) => {
+        const userId = await requireUserId(request);
+        if (!userId) return unauthorized();
+        const id = params.id;
+        if (!validId(id)) return Response.json({ error: "Identificador inválido." }, { status: 400 });
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data, error } = await supabaseAdmin
+          .from("firestore_docs")
+          .select("data")
+          .eq("user_id", userId)
+          .eq("path", eventPath(userId, id))
+          .maybeSingle();
+        if (error) {
+          console.error("[Agenda API] Falha ao consultar evento", { userId, code: error.code });
+          return Response.json({ error: "Não foi possível consultar o evento." }, { status: 500 });
+        }
+        if (!data?.data) return Response.json({ error: "Evento não encontrado." }, { status: 404 });
+        return Response.json({ event: data.data });
+      },
+
       PATCH: async ({ request, params }) => {
         const userId = await requireUserId(request);
         if (!userId) return unauthorized();
