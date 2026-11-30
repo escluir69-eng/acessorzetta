@@ -56,6 +56,7 @@ export const Route = createFileRoute("/api/agenda/events/$id")({
           .update({ data: payload, updated_at: payload.updatedAt })
           .eq("user_id", userId)
           .eq("path", path)
+          .filter("data->>updatedAt", "eq", expectedUpdatedAt)
           .select("path")
           .maybeSingle();
 
