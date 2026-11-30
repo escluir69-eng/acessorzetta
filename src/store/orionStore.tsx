@@ -4411,7 +4411,7 @@ export function OrionProvider({ children }: { children: ReactNode }) {
     const id = record.id ? sanitizeId(record.id) : uid("ag");
     const existing = record.id ? state.personalAgenda.some((r) => r.id === id) : false;
     const customDates = Array.isArray(record.customDates)
-      ? Array.from(new Set(record.customDates.filter((d) => /^\\d{4}-\\d{2}-\\d{2}$/.test(d))))
+      ? Array.from(new Set(record.customDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))))
           .sort()
           .slice(0, 120)
       : undefined;
