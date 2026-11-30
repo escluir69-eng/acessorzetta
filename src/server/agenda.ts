@@ -25,7 +25,7 @@ export const personalAgendaRecordSchema = z.object({
   color: z.string().max(40).optional(),
   items: z.array(z.object({
     key: z.string().max(160),
-    text: z.string().max(300),
+    description: z.string().max(300),
     done: z.boolean().optional(),
   }).passthrough()).max(300),
 }).strict();
