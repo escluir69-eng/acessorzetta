@@ -40,3 +40,35 @@
 ## Próxima tarefa técnica
 
 Realizar o mapeamento detalhado da Agenda como primeiro domínio piloto. A implementação deve reutilizar os identificadores e regras atuais e expor operações de domínio seguras para o Zetta Web e para o futuro cliente Android. Nenhuma tabela nova deve ser criada antes de concluir o inventário remoto e a revisão das RLS.
+
+
+## Descoberta aprofundada da Agenda
+
+A inspeção de `AgendaPage`, `AgendaEventFormModal`, `orionContext`, `orionStore` e `lib/domain/agenda` mostrou que Agenda já é um domínio funcional, mas hoje está acoplado ao store geral:
+
+- A tela usa `useOrion()` e `buildUnifiedAgendaEvents()`; portanto, a agenda exibe tanto registros próprios quanto projeções de outros domínios.
+- Registros pessoais são persistidos pelo método `savePersonalAgenda` no caminho lógico `users/{ownerId}/personalAgenda/{id}`.
+- Ações de checklist usam `agendaChecks`.
+- Exceções de ocorrências recorrentes usam `agendaOverrides`.
+- Outros dados do domínio incluem `contactCategories`, `contactSubcategories`, `agendaContacts`, `agendaAlarms`, `agendaNotes`, `calculatorHistory`, `agendaSettings` e `shoppingList`.
+- A agenda unificada também projeta itens financeiros e eventos de veículos/viagens. Essas projeções são somente leitura quando a origem pertence a outro domínio; a própria regra de domínio indica que a Agenda não deve quitar obrigações nem alterar saldos bancários.
+- A identidade de registro atual é baseada em IDs de documentos compatíveis com o adaptador Firestore. Esses IDs devem ser preservados na nova API.
+
+### Consequência arquitetural
+
+O primeiro aplicativo Agenda não deve copiar o store inteiro nem gravar diretamente em `firestore_docs`. Deve consumir uma API de domínio da Agenda que preserve os identificadores e regras atuais. As projeções financeiras e de Garagem devem ser obtidas por consultas de leitura autorizadas aos respectivos domínios, sem permitir que Agenda assuma a propriedade desses registros.
+
+### Modelo inicial de recursos da API (a confirmar com testes e schema remoto)
+
+- `GET/POST /api/agenda/events`
+- `PATCH/DELETE /api/agenda/events/{id}`
+- `PUT /api/agenda/events/{id}/checks/{date}/{itemKey}`
+- `PUT/DELETE /api/agenda/overrides/{id}`
+- `GET/POST/PATCH/DELETE /api/agenda/contacts`
+- `GET/POST/PATCH/DELETE /api/agenda/notes`
+- `GET/POST/PATCH/DELETE /api/agenda/alarms`
+- `GET/PATCH /api/agenda/settings`
+- `GET /api/agenda/overview?from=YYYY-MM-DD&to=YYYY-MM-DD` para a visão unificada, com projeções autorizadas.
+
+Essas rotas são contratos propostos, não endpoints já existentes. Antes de implementá-las, precisamos confirmar o formato persistido e as regras de acesso no projeto Supabase remoto, além de mapear recorrências, ocorrências individuais, alarmes e exclusões.
+
