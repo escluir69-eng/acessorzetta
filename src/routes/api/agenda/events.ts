@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/agenda/events")({
           })
           .map((row) => ({
             id: row.path.slice(COLLECTION_PATH(userId).length + 1),
-            ...(row.data as Record<string, unknown>),
+            ...(row.data as unknown as Record<string, unknown>),
           }))
           .filter((event) => {
             const date = typeof event["startDate"] === "string" ? event["startDate"] : "";
@@ -90,7 +90,7 @@ export const Route = createFileRoute("/api/agenda/events")({
             console.error("[Agenda API] Falha ao conferir reenvio", { userId, code: readError.code });
             return Response.json({ error: "Não foi possível confirmar o evento existente." }, { status: 500 });
           }
-          if (existing?.data && samePersonalAgendaRecord(existing.data as Record<string, unknown>, record)) {
+          if (existing?.data && samePersonalAgendaRecord(existing.data as unknown as Record<string, unknown>, record)) {
             return Response.json({ event: existing.data, replayed: true }, { status: 200 });
           }
           return Response.json({ error: "Já existe um evento com este identificador e conteúdo diferente." }, { status: 409 });
