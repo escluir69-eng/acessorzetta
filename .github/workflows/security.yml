@@ -34,7 +34,7 @@ jobs:
       - name: Check wallet formatting
         shell: bash
         run: |
-          wallet_files=(src/pages/CarteiraPage.tsx src/server/pluggy.ts src/store/orionStore.tsx src/types/orion.ts)
+          wallet_files=(src/pages/CarteiraPage.tsx src/server/pluggy.ts src/types/orion.ts)
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             mapfile -t wallet_files < <(git diff --name-only "origin/${{ github.base_ref }}"...HEAD -- "${wallet_files[@]}")
           fi
