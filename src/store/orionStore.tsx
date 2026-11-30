@@ -118,10 +118,14 @@ async function agendaApiRequest<T>(path: string, init: RequestInit = {}): Promis
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
   const accessToken = data.session?.access_token;
-  if (!accessToken) throw new Error("Sua sessão expirou. Entre novamente para sincronizar a Agenda.");
+  if (!accessToken) {
+    throw new Error("Sua sessão expirou. Entre novamente para sincronizar a Agenda.");
+  }
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${accessToken}`);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   return fetchApiJson<T>(path, { ...init, headers });
 }
 
@@ -4444,7 +4448,9 @@ export function OrionProvider({ children }: { children: ReactNode }) {
         const current = await agendaApiRequest<{ event?: { updatedAt?: unknown } }>(path);
         const updatedAt = current.event?.updatedAt;
         if (typeof updatedAt !== "string" || !updatedAt) {
-          throw new Error("Não foi possível confirmar a versão atual do evento. Atualize a Agenda e tente novamente.");
+          throw new Error(
+            "Não foi possível confirmar a versão atual do evento. Atualize a Agenda e tente novamente.",
+          );
         }
         await agendaApiRequest(path, {
           method: "PATCH",
@@ -4473,7 +4479,9 @@ export function OrionProvider({ children }: { children: ReactNode }) {
     const safeId = sanitizeId(id);
     const path = `users/${auth.currentUser?.uid ?? "unknown"}/personalAgenda/${safeId}`;
     try {
-      await agendaApiRequest(`/api/agenda/events/${encodeURIComponent(safeId)}`, { method: "DELETE" });
+      await agendaApiRequest(`/api/agenda/events/${encodeURIComponent(safeId)}`, {
+        method: "DELETE",
+      });
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, path);
       throw err;
