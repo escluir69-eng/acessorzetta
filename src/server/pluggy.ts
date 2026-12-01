@@ -6,6 +6,8 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Json } from "@/integrations/supabase/types";
 import { buildPluggySignature } from "@/lib/domain/pluggyReconciliation";
+import { cardGridRowId, mergeCardItemsIntoRow } from "@/lib/domain/cardGrid";
+import type { AnnualExpenseRow, CardInvoiceGridItem } from "@/types/orion";
 
 type Slot = "1" | "2";
 
