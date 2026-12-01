@@ -6,6 +6,8 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Json } from "@/integrations/supabase/types";
 import { buildPluggySignature } from "@/lib/domain/pluggyReconciliation";
+import { cardGridRowId, mergeCardItemsIntoRow } from "@/lib/domain/cardGrid";
+import type { AnnualExpenseRow, CardInvoiceGridItem } from "@/types/orion";
 
 type Slot = "1" | "2";
 
@@ -452,6 +454,21 @@ interface SyncedTxDto {
   purchaseGroupId?: string;
 }
 
+async function readUserDoc(
+  uid: string,
+  sub: string,
+  id: string,
+): Promise<Record<string, unknown> | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("firestore_docs")
+    .select("data")
+    .eq("path", `users/${uid}/${sub}/${id}`)
+    .eq("user_id", uid)
+    .maybeSingle();
+  return (data?.data as Record<string, unknown> | undefined) ?? null;
+}
+
 async function upsertUserDoc(
   uid: string,
   sub: string,
@@ -573,39 +590,45 @@ async function persistCardInstallmentProvision(
     byYear.set(installment.year, entries);
   }
 
-  for (const [year, yearInstallments] of byYear) {
-    const months: Record<
-      string,
+  // Todas as compras do cartão se acumulam numa única linha por cartão/ano.
+  const gridItems: CardInvoiceGridItem[] = installments.map((installment) => ({
+    id: `${groupHash}-${installment.number}`,
+    purchaseId: groupHash,
+    description: transaction.description.slice(0, 140),
+    category: transaction.category.slice(0, 60) || "Cartão de crédito",
+    purchaseDate: anchor,
+    amountCents,
+    installmentNumber: installment.number,
+    totalInstallments: total,
+    period: installment.period,
+  }));
+  for (const year of byYear.keys()) {
+    const rowId = cardGridRowId(cardId, year);
+    const prev = await readUserDoc(uid, "annualExpenses", rowId);
+    const merged = mergeCardItemsIntoRow(
       {
-        expectedCents: number;
-        paidCents: number | null;
-        paidDate: string | null;
-        isSettled: boolean;
-      }
-    > = {};
-    for (const installment of yearInstallments)
-      months[installment.month] = {
-        expectedCents: amountCents,
-        paidCents: null,
-        paidDate: null,
-        isSettled: false,
-      };
-    await upsertUserDoc(uid, "annualExpenses", `card_${groupHash}_${year}`, {
+        year,
+        months: (prev?.["months"] as AnnualExpenseRow["months"] | undefined) ?? {},
+        invoiceItems: (prev?.["invoiceItems"] as AnnualExpenseRow["invoiceItems"] | undefined) ?? {},
+      },
+      gridItems,
+    );
+    await upsertUserDoc(uid, "annualExpenses", rowId, {
       year,
-      creditor: transaction.description.slice(0, 140),
-      category: transaction.category.slice(0, 60) || "Cartão de crédito",
+      creditor: (prev?.["creditor"] as string | undefined) ?? `Cartão ${cardName}`.slice(0, 140),
+      category: (prev?.["category"] as string | undefined) ?? "Cartão de crédito",
       dueDay,
-      months,
+      months: merged.months,
+      invoiceItems: merged.invoiceItems,
       expenseKind: "debt",
       expenseSource: "card",
-      sourceRecordId,
       cardId,
     });
   }
 
   for (let index = 0; index < installments.length; index++) {
     const installment = installments[index]!;
-    const annualId = `card_${groupHash}_${installment.year}`;
+    const annualId = cardGridRowId(cardId, installment.year);
     await upsertUserDoc(
       uid,
       "monthlyBills",

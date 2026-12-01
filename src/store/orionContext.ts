@@ -17,6 +17,7 @@ import type {
   BankAccount,
   BrandLogoId,
   CalculatorHistoryEntry,
+  CardInvoiceGridItem,
   ContactCategory,
   ContactSubcategory,
   CreditCardAccount,
@@ -168,6 +169,14 @@ export interface OrionContextValue {
     matchedTransactions: Array<{ transactionId: string; itemId: string; amountCents: number }>,
     unmatchedTransactions: Array<{ transactionId: string; description: string; amountCents: number }>,
   ) => InvoiceReconciliationResult;
+  addCardPurchase: (input: {
+    cardId: string;
+    description: string;
+    category: string;
+    amountCents: number;
+    purchaseDate: string;
+    installments: number;
+  }) => Promise<CardInvoiceGridItem[]>;
   addQuickMovement: (input: {
     kind: "income" | "expense";
     title: string;

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { FinancialHistorySection } from "@/components/finance/FinancialHistorySection";
 import { HistoryCorrectionModal } from "@/components/finance/HistoryCorrectionModal";
+import { CardInvoicePanel } from "@/components/finance/CardInvoicePanel";
 import { useOrion } from "@/store/orionContext";
 import {
   autoNote,
@@ -1172,13 +1173,16 @@ export function DespesasPage() {
         );
         return (
           <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#0c1928]/60 p-4">
-            <div className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-xl bg-white shadow-xl">
+            <div className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-xl bg-white shadow-xl ${cellEdit.row.expenseSource === "card" ? "max-w-xl" : "max-w-md"}`}>
               <div className="border-b border-[#edf1f3] px-6 py-4">
                 <h3 className="text-lg font-semibold text-[#0c1928]">
                   {cellEdit.row.creditor} — {MONTHS[Number(cellEdit.monthKey) - 1]}/{cellEdit.row.year}
                 </h3>
               </div>
               <form onSubmit={saveCellEdit} className="flex-1 space-y-3 overflow-y-auto p-6">
+                {cellEdit.row.expenseSource === "card" && (
+                  <CardInvoicePanel row={cellEdit.row} monthKey={cellEdit.monthKey} cards={state.cards} />
+                )}
                 {linkedBills.length > 0 && (
                   <div className="space-y-1.5 rounded-lg border border-[#dce2e6] bg-[#f7f8fa] p-3 text-xs">
                     <div className="font-semibold text-[#0c1928]">

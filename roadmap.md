@@ -1,5 +1,11 @@
 # Migração Órion → Lovable (roadmap)
 
+## Compras no cartão na grade anual
+- [x] Lançar compra no cartão numa linha única por cartão, parcelas distribuídas pelo fechamento e acumuladas
+- [x] Célula do cartão abre como fatura (fechamento, vencimento, limite, utilizado, compras)
+- [x] Sincronização Pluggy passa a acumular parcelas na linha do cartão
+- [ ] Unir as linhas antigas de compras (uma por compra) na linha do cartão — aguardando confirmação do usuário
+
 ## Histórico financeiro por competência
 - [x] Alternar agrupamento e filtros entre caixa e competência (conferido com setembro de 2026 na conta autenticada)
 - [x] Adicionar correção auditada das datas genéricas de 15/11/2026; 73 registros corrigidos na conta solicitante, recarga conferida e valores/saldos idênticos

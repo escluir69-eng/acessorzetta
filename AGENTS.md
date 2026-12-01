@@ -36,3 +36,4 @@ use the editor.
 - Use protected TanStack server functions for new app-internal integration calls and preserve existing import document identifiers for compatibility.
 - Financial history uses one regime-aware reference-month helper for grouping, filters and years; competence comes from the obligation period or due date, never payment date.
 - Generic payment-date repair is an explicit owner-scoped action that archives original documents before date-only updates; never move cash, change amounts or repair on page load.
+- Card purchases accumulate in one annual row per card/year (id cardgrid_<card>_<year>) with invoiceItems per month; month expected = sum of items, so re-syncs stay idempotent.

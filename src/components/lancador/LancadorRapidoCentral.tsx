@@ -35,6 +35,7 @@ export function LancadorRapidoCentral() {
   const {
     state,
     addQuickMovement,
+    addCardPurchase,
     updateAnnualCell,
     addGarageFueling,
     saveFiscalReceipt,
@@ -51,6 +52,15 @@ export function LancadorRapidoCentral() {
   const [annualAccountId, setAnnualAccountId] = useState(state.banks[0]?.id ?? "");
   const [annualSettled, setAnnualSettled] = useState(true);
   const [annualProcessing, setAnnualProcessing] = useState(false);
+
+  /* ======================== COMPRA NO CARTÃO ======================== */
+  const [cpTitle, setCpTitle] = useState("");
+  const [cpCategory, setCpCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
+  const [cpAmount, setCpAmount] = useState("");
+  const [cpDate, setCpDate] = useState(today);
+  const [cpCardId, setCpCardId] = useState(state.cards[0]?.id ?? "");
+  const [cpInstallments, setCpInstallments] = useState("1");
+  const [cpProcessing, setCpProcessing] = useState(false);
 
   /* ======================== ABA AVULSO ======================== */
   const [avulsoTitle, setAvulsoTitle] = useState("");
@@ -153,6 +163,40 @@ export function LancadorRapidoCentral() {
       setAnnualProcessing(false);
     }
   }, [annualTitle, annualCategory, annualAmount, annualDate, annualAccountId, annualSettled, state.annualExpenses, updateAnnualCell, addQuickMovement]);
+
+  const handleCardPurchase = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cents = parseBRL(cpAmount);
+    const n = Math.trunc(Number(cpInstallments));
+    const cardId = cpCardId || state.cards[0]?.id || "";
+    if (!cpTitle.trim() || !cents || cents <= 0 || !cardId || !Number.isFinite(n) || n < 1 || n > 48) {
+      toast.error("Informe descrição, valor, cartão e de 1 a 48 parcelas.");
+      return;
+    }
+    setCpProcessing(true);
+    try {
+      const items = await addCardPurchase({
+        cardId,
+        description: cpTitle.trim(),
+        category: cpCategory,
+        amountCents: cents,
+        purchaseDate: cpDate,
+        installments: n,
+      });
+      const first = items[0]?.period ?? "";
+      const last = items[items.length - 1]?.period ?? "";
+      toast.success(
+        `${n}x de ${formatBRL(items[0]?.amountCents ?? cents)} lançadas na fatura do cartão (${first.slice(5)}/${first.slice(0, 4)}${n > 1 ? ` a ${last.slice(5)}/${last.slice(0, 4)}` : ""}).`,
+      );
+      setCpTitle("");
+      setCpAmount("");
+      setCpInstallments("1");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao lançar compra no cartão.");
+    } finally {
+      setCpProcessing(false);
+    }
+  }, [cpTitle, cpCategory, cpAmount, cpDate, cpCardId, cpInstallments, state.cards, addCardPurchase]);
 
   /* ======================== ABA AVULSO ======================== */
   const handleAvulsoSubmit = useCallback(async (e: React.FormEvent) => {
@@ -399,6 +443,65 @@ export function LancadorRapidoCentral() {
 
             {/* ===== ABA ANUAL ===== */}
             <TabsContent value="anual" className="mt-4 space-y-4">
+              <Card className="border rounded-xl bg-card">
+                <CardHeader>
+                  <CardTitle className="text-sm font-semibold">Compra no cartão</CardTitle>
+                  <CardDescription className="text-xs text-muted-foreground">
+                    Entra na linha do cartão na grade anual, com as parcelas distribuídas pelas faturas conforme o dia de fechamento.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  {state.cards.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Cadastre um cartão na Carteira para lançar compras.</p>
+                  ) : (
+                    <form onSubmit={handleCardPurchase} className="grid gap-4 sm:grid-cols-3">
+                      <div className="flex flex-col gap-1 sm:col-span-2">
+                        <Label htmlFor="cp-desc" className="text-xs">Descrição da compra</Label>
+                        <Input id="cp-desc" value={cpTitle} onChange={(e) => setCpTitle(e.target.value)} placeholder="Ex.: Loja de eletrônicos" />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <Label className="text-xs">Categoria</Label>
+                        <Select value={cpCategory} onValueChange={setCpCategory}>
+                          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {EXPENSE_CATEGORIES.map((c) => (
+                              <SelectItem key={c} value={c}>{c}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <Label htmlFor="cp-amount" className="text-xs">Valor total (R$)</Label>
+                        <Input id="cp-amount" value={cpAmount} onChange={(e) => setCpAmount(e.target.value)} placeholder="0,00" className="tabular-nums" />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <Label htmlFor="cp-inst" className="text-xs">Parcelas</Label>
+                        <Input id="cp-inst" type="number" min={1} max={48} value={cpInstallments} onChange={(e) => setCpInstallments(e.target.value)} />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <Label htmlFor="cp-date" className="text-xs">Data da compra</Label>
+                        <Input id="cp-date" type="date" value={cpDate} onChange={(e) => setCpDate(e.target.value)} />
+                      </div>
+                      <div className="flex flex-col gap-1 sm:col-span-3">
+                        <Label className="text-xs">Cartão</Label>
+                        <Select value={cpCardId || state.cards[0]?.id} onValueChange={setCpCardId}>
+                          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {state.cards.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.institution} · {c.name} (fecha dia {c.closingDay}, vence dia {c.dueDay})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <Button type="submit" className="sm:col-span-3" disabled={cpProcessing}>
+                        {cpProcessing ? "Lançando..." : "Lançar compra no cartão"}
+                      </Button>
+                    </form>
+                  )}
+                </CardContent>
+              </Card>
               <Card className="border rounded-xl bg-card">
                 <CardHeader>
                   <CardTitle className="text-sm font-semibold">Baixa de Previsão Anual</CardTitle>

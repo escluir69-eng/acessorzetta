@@ -110,6 +110,8 @@ import {
   validIsoDate,
 } from "@/lib/domain/ledgerHistory";
 import { clampDueDate, todayBR } from "@/lib/domain/money";
+import { cardGridRowId, mergeCardItemsIntoRow, planCardPurchase } from "@/lib/domain/cardGrid";
+import type { CardInvoiceGridItem } from "@/types/orion";
 import { GENERIC_PAYMENT_DATE, planGenericPaymentDateRepair } from "@/lib/domain/paymentDateRepair";
 
 function uid(prefix: string): string {
@@ -238,6 +240,8 @@ const CONFLICT_MUTABLE_KEYS: Record<PlannedDocWrite<{ id: string }>["collectionN
     "sourceContractId",
     "sourceTemplateId",
     "sourceRecordId",
+    "cardId",
+    "invoiceItems",
   ],
   cards: [
     "institution",
@@ -821,6 +825,10 @@ export function OrionProvider({ children }: { children: ReactNode }) {
             : {}),
           ...(typeof d["sourceRecordId"] === "string"
             ? { sourceRecordId: d["sourceRecordId"] }
+            : {}),
+          ...(typeof d["cardId"] === "string" ? { cardId: d["cardId"] } : {}),
+          ...(d["invoiceItems"] && typeof d["invoiceItems"] === "object"
+            ? { invoiceItems: d["invoiceItems"] as Record<string, CardInvoiceGridItem[]> }
             : {}),
         }),
         (annualExpenses) =>
@@ -1829,6 +1837,63 @@ export function OrionProvider({ children }: { children: ReactNode }) {
     matchedTransactions,
     unmatchedTransactions,
   ) => reconcileInvoiceWithOfficial(cardId, period, projection, officialCents, matchedTransactions, unmatchedTransactions);
+
+  const addCardPurchase: OrionContextValue["addCardPurchase"] = async (input) => {
+    const ownerId = requireUid();
+    const card = state.cards.find((c) => c.id === input.cardId);
+    if (!card) throw new Error("Cartão não encontrado.");
+    const purchaseId = uid("cp");
+    const items = planCardPurchase({
+      purchaseId,
+      description: clampStr(input.description, 140),
+      category: clampStr(input.category, 60),
+      amountCents: input.amountCents,
+      purchaseDate: input.purchaseDate,
+      installments: input.installments,
+      closingDay: card.closingDay,
+      dueDay: card.dueDay,
+    });
+    const years = [...new Set(items.map((i) => Number(i.period.slice(0, 4))))];
+    const creditor = `Cartão ${card.institution} · ${card.name}`.slice(0, 140);
+    const batch = writeBatch(db);
+    for (const year of years) {
+      const linked =
+        state.annualExpenses.find((r) => r.year === year && r.expenseSource === "card" && r.cardId === card.id && r.id.startsWith("cardgrid_")) ??
+        null;
+      const id = linked?.id ?? cardGridRowId(card.id, year);
+      const ref = doc(db, "users", ownerId, "annualExpenses", id);
+      const snap = await getDoc(ref);
+      const prev = snap.exists() ? (snap.data() as Partial<AnnualExpenseRow>) : null;
+      const merged = mergeCardItemsIntoRow(
+        { year, months: prev?.months ?? {}, invoiceItems: prev?.invoiceItems ?? {} },
+        items,
+      );
+      batch.set(
+        ref,
+        {
+          ownerId,
+          year,
+          creditor: prev?.creditor ?? creditor,
+          category: prev?.category ?? "Cartão de crédito",
+          dueDay: card.dueDay,
+          expenseKind: "debt",
+          expenseSource: "card",
+          cardId: card.id,
+          months: merged.months,
+          invoiceItems: merged.invoiceItems,
+          updatedAt: serverTimestamp(),
+          ...(prev ? {} : { createdAt: serverTimestamp() }),
+        },
+        { merge: true },
+      );
+    }
+    try {
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `users/${ownerId}/annualExpenses`);
+    }
+    return items;
+  };
 
   const addQuickMovement: OrionContextValue["addQuickMovement"] = async (input) => {
     const ownerId = requireUid();
@@ -6332,6 +6397,7 @@ export function OrionProvider({ children }: { children: ReactNode }) {
         applyCardRefund,
         reconcileCardInvoice,
         addQuickMovement,
+        addCardPurchase,
         addRevenueSource,
         receiveRevenueEntry,
         correctRevenueEvent,
