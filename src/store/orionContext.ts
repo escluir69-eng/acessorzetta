@@ -17,6 +17,7 @@ import type {
   BankAccount,
   BrandLogoId,
   CalculatorHistoryEntry,
+  CardInvoiceGridItem,
   ContactCategory,
   ContactSubcategory,
   CreditCardAccount,
