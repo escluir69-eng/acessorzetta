@@ -177,6 +177,8 @@ export interface OrionContextValue {
     purchaseDate: string;
     installments: number;
   }) => Promise<CardInvoiceGridItem[]>;
+  /** Grava parcelas já calculadas (ex.: simulação de fatura) na linha anual do cartão. */
+  addCardInvoiceItems: (cardId: string, items: CardInvoiceGridItem[]) => Promise<void>;
   addQuickMovement: (input: {
     kind: "income" | "expense";
     title: string;
