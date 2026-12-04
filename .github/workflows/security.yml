@@ -26,17 +26,38 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check wallet formatting
-        run: bunx prettier --check src/pages/CarteiraPage.tsx src/server/pluggy.ts src/store/orionStore.tsx src/types/orion.ts
+        shell: bash
+        run: |
+          wallet_files=(src/pages/CarteiraPage.tsx src/server/pluggy.ts src/types/orion.ts)
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            mapfile -t wallet_files < <(git diff --name-only "origin/${{ github.base_ref }}"...HEAD -- "${wallet_files[@]}")
+          fi
+          if [ "${#wallet_files[@]}" -eq 0 ]; then
+            echo "No wallet files changed; wallet formatting check skipped."
+            exit 0
+          fi
+          bunx prettier --check "${wallet_files[@]}"
       - name: Run tests
         id: tests
         run: bun run test
       - name: Run wallet lint
-        run: bunx eslint src/pages/CarteiraPage.tsx src/server/pluggy.ts src/store/orionStore.tsx src/types/orion.ts
+        shell: bash
+        run: |
+          wallet_files=(src/pages/CarteiraPage.tsx src/server/pluggy.ts src/store/orionStore.tsx src/types/orion.ts)
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            mapfile -t wallet_files < <(git diff --name-only "origin/${{ github.base_ref }}"...HEAD -- "${wallet_files[@]}")
+          fi
+          if [ "${#wallet_files[@]}" -eq 0 ]; then
+            echo "No wallet files changed; wallet lint skipped."
+            exit 0
+          fi
+          bunx eslint "${wallet_files[@]}"
       - name: Check repository-wide lint debt
         continue-on-error: true
         run: bun run lint

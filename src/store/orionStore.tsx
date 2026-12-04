@@ -27,6 +27,8 @@ import {
 } from "@/lib/firebase";
 import { deleteObject, getDownloadURL, ref as storageRef, uploadBytes } from "@/lib/firebase";
 import { OrionContext, type OrionContextValue } from "@/store/orionContext";
+import { supabase } from "@/integrations/supabase/client";
+import { fetchApiJson } from "@/lib/apiClient";
 import {
   buildArchiveFolderPath,
   classifyArchiveCategory,
@@ -113,6 +115,21 @@ import { clampDueDate, todayBR } from "@/lib/domain/money";
 import { cardGridRowId, mergeCardItemsIntoRow, planCardPurchase } from "@/lib/domain/cardGrid";
 import type { CardInvoiceGridItem } from "@/types/orion";
 import { GENERIC_PAYMENT_DATE, planGenericPaymentDateRepair } from "@/lib/domain/paymentDateRepair";
+
+async function agendaApiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  const accessToken = data.session?.access_token;
+  if (!accessToken) {
+    throw new Error("Sua sessão expirou. Entre novamente para sincronizar a Agenda.");
+  }
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${accessToken}`);
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  return fetchApiJson<T>(path, { ...init, headers });
+}
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -4472,10 +4489,9 @@ export function OrionProvider({ children }: { children: ReactNode }) {
     };
 
   const savePersonalAgenda: OrionContextValue["savePersonalAgenda"] = async (record) => {
-    const ownerId = requireUid();
+    requireUid();
     const id = record.id ? sanitizeId(record.id) : uid("ag");
-    const path = `users/${ownerId}/personalAgenda/${id}`;
-    const existing = record.id ? state.personalAgenda.find((r) => r.id === id) : undefined;
+    const existing = record.id ? state.personalAgenda.some((r) => r.id === id) : false;
     const customDates = Array.isArray(record.customDates)
       ? Array.from(new Set(record.customDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))))
           .sort()
@@ -4483,6 +4499,7 @@ export function OrionProvider({ children }: { children: ReactNode }) {
       : undefined;
 
     const payload = stripUndefined({
+      id,
       kind: record.kind,
       title: clampStr(record.title, 160) || "Compromisso",
       startDate: record.startDate,
@@ -4505,33 +4522,51 @@ export function OrionProvider({ children }: { children: ReactNode }) {
       linkedContactId: record.linkedContactId ? clampStr(record.linkedContactId, 128) : undefined,
       color: record.color ? clampStr(record.color, 20) : undefined,
       items: (record.items ?? []).slice(0, 30),
-      updatedAt: serverTimestamp(),
     });
 
+    const path = `/api/agenda/events/${encodeURIComponent(id)}`;
     try {
       if (existing) {
-        await updateDoc(doc(db, "users", ownerId, "personalAgenda", id), payload);
+        const current = await agendaApiRequest<{ event?: { updatedAt?: unknown } }>(path);
+        const updatedAt = current.event?.updatedAt;
+        if (typeof updatedAt !== "string" || !updatedAt) {
+          throw new Error(
+            "Não foi possível confirmar a versão atual do evento. Atualize a Agenda e tente novamente.",
+          );
+        }
+        await agendaApiRequest(path, {
+          method: "PATCH",
+          headers: { "If-Match": `"${updatedAt}"` },
+          body: JSON.stringify(payload),
+        });
       } else {
-        await setDoc(doc(db, "users", ownerId, "personalAgenda", id), {
-          ownerId,
-          ...payload,
-          createdAt: serverTimestamp(),
+        await agendaApiRequest("/api/agenda/events", {
+          method: "POST",
+          body: JSON.stringify(payload),
         });
       }
       return id;
     } catch (err) {
-      handleFirestoreError(err, existing ? OperationType.UPDATE : OperationType.CREATE, path);
-      return id;
+      handleFirestoreError(
+        err,
+        existing ? OperationType.UPDATE : OperationType.CREATE,
+        `users/${auth.currentUser?.uid ?? "unknown"}/personalAgenda/${id}`,
+      );
+      throw err;
     }
   };
 
   const deletePersonalAgenda: OrionContextValue["deletePersonalAgenda"] = async (id) => {
-    const ownerId = requireUid();
-    const path = `users/${ownerId}/personalAgenda/${id}`;
+    requireUid();
+    const safeId = sanitizeId(id);
+    const path = `users/${auth.currentUser?.uid ?? "unknown"}/personalAgenda/${safeId}`;
     try {
-      await deleteDoc(doc(db, "users", ownerId, "personalAgenda", id));
+      await agendaApiRequest(`/api/agenda/events/${encodeURIComponent(safeId)}`, {
+        method: "DELETE",
+      });
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, path);
+      throw err;
     }
   };
 
