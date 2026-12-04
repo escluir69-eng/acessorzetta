@@ -1853,6 +1853,24 @@ export function OrionProvider({ children }: { children: ReactNode }) {
       closingDay: card.closingDay,
       dueDay: card.dueDay,
     });
+    await writeCardGridItems(ownerId, card, items);
+    return items;
+  };
+
+  const addCardInvoiceItems: OrionContextValue["addCardInvoiceItems"] = async (cardId, items) => {
+    const ownerId = requireUid();
+    const card = state.cards.find((c) => c.id === cardId);
+    if (!card) throw new Error("Cartão não encontrado.");
+    const clean = items.map((i) => ({
+      ...i,
+      description: clampStr(i.description, 140),
+      category: clampStr(i.category, 60),
+      amountCents: Math.max(0, Math.trunc(i.amountCents)),
+    }));
+    if (clean.length) await writeCardGridItems(ownerId, card, clean);
+  };
+
+  const writeCardGridItems = async (ownerId: string, card: (typeof state.cards)[number], items: CardInvoiceGridItem[]) => {
     const years = [...new Set(items.map((i) => Number(i.period.slice(0, 4))))];
     const creditor = `Cartão ${card.institution} · ${card.name}`.slice(0, 140);
     const batch = writeBatch(db);
@@ -1892,7 +1910,6 @@ export function OrionProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `users/${ownerId}/annualExpenses`);
     }
-    return items;
   };
 
   const addQuickMovement: OrionContextValue["addQuickMovement"] = async (input) => {
@@ -6398,6 +6415,7 @@ export function OrionProvider({ children }: { children: ReactNode }) {
         reconcileCardInvoice,
         addQuickMovement,
         addCardPurchase,
+        addCardInvoiceItems,
         addRevenueSource,
         receiveRevenueEntry,
         correctRevenueEvent,
